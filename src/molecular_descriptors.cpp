@@ -480,10 +480,21 @@ const SaFragmentTable& sa_fragment_table() {
   return table;
 }
 
-//! Number of chiral centres RDKit's legacy perception reports, assigned and unassigned.
+//! Number of chiral centres `FindMolChiralCenters(mol, includeUnassigned=True)` reports,
+//! assigned and unassigned, in RDKit's current stereo perception mode.
 unsigned int count_chiral_centers(const RDKit::ROMol& mol) {
-  // assignStereochemistry rewrites atom properties, so it runs on a private copy.
+  // Both perceptions rewrite atom properties, so they run on a private copy.
   RDKit::RWMol working(mol);
+  if (!RDKit::Chirality::getUseLegacyStereoPerception()) {
+    // The new perception counts only tetrahedral centres, not square-planar,
+    // trigonal-bipyramidal or octahedral ones.
+    const std::vector<RDKit::Chirality::StereoInfo> stereo =
+      RDKit::Chirality::findPotentialStereo(working, /*cleanIt=*/false, /*findPossible=*/true);
+    return static_cast<unsigned int>(
+      std::count_if(stereo.begin(), stereo.end(), [](const RDKit::Chirality::StereoInfo& info) {
+        return info.type == RDKit::Chirality::StereoType::Atom_Tetrahedral;
+      }));
+  }
   for (RDKit::Atom* atom : working.atoms()) {
     atom->clearProp(RDKit::common_properties::_ChiralityPossible);
   }
