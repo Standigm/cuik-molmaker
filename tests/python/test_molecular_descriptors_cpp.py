@@ -201,9 +201,9 @@ def test_sa_score_matches_pr_9501_reference(smiles, expected):
 def test_sa_score_counts_chiral_centers_as_the_stereo_perception_does(
     stereo_perception,
 ):
-    # The new perception counts only tetrahedral centres, so this square-planar one
-    # counts in legacy mode alone.
-    smiles = "Cl[Pt@SP1](Cl)(N)N"
+    # Four distinct ligands make this square-planar centre chiral in legacy mode; the
+    # new perception counts only tetrahedral centres, so the modes score it differently.
+    smiles = "F[Pt@SP1](Cl)(Br)I"
 
     assert cuik_molmaker.sa_score(smiles) == pytest.approx(
         sascorer.calculateScore(Chem.MolFromSmiles(smiles)), rel=1e-12
