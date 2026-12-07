@@ -125,6 +125,15 @@ def valid_smiles(smiles_list_100):
     return [smi for smi in smiles_list_100 if Chem.MolFromSmiles(smi) is not None]
 
 
+@pytest.fixture(params=(True, False), ids=("legacy-stereo", "new-stereo"))
+def stereo_perception(request):
+    """Run under each of RDKit's global stereo perception modes, restored afterwards."""
+    previous = Chem.GetUseLegacyStereoPerception()
+    Chem.SetUseLegacyStereoPerception(request.param)
+    yield
+    Chem.SetUseLegacyStereoPerception(previous)
+
+
 def test_lists_every_rdkit_descriptor_and_sa_score():
     assert set(cuik_molmaker.list_all_molecular_descriptors()) == set(REFERENCE_FNS)
 
@@ -153,7 +162,7 @@ def test_sample_stays_below_sa_boundary(valid_smiles):
 
 
 @pytest.mark.parametrize("descriptor_name", sorted(REFERENCE_FNS))
-def test_batch_matches_rdkit(valid_smiles, descriptor_name):
+def test_batch_matches_rdkit(valid_smiles, descriptor_name, stereo_perception):
     computed = cuik_molmaker.batch_molecular_descriptors(
         valid_smiles, [descriptor_name], 4
     )[:, 0]
@@ -184,9 +193,25 @@ def test_single_molecule_entry_points_match_rdkit(valid_smiles):
         )
 
 
+# The reference values count chiral centres with RDKit's legacy perception.
+@pytest.mark.parametrize(
+    "stereo_perception", (True,), ids=("legacy-stereo",), indirect=True
+)
 @pytest.mark.parametrize("smiles,expected", PR_9501_REFERENCE_SCORES)
-def test_sa_score_matches_pr_9501_reference(smiles, expected):
+def test_sa_score_matches_pr_9501_reference(smiles, expected, stereo_perception):
     assert cuik_molmaker.sa_score(smiles) == pytest.approx(expected, abs=1e-4)
+
+
+def test_sa_score_counts_chiral_centers_as_the_stereo_perception_does(
+    stereo_perception,
+):
+    # Four distinct ligands make this square-planar centre chiral in legacy mode; the
+    # new perception counts only tetrahedral centres, so the modes score it differently.
+    smiles = "F[Pt@SP1](Cl)(Br)I"
+
+    assert cuik_molmaker.sa_score(smiles) == pytest.approx(
+        sascorer.calculateScore(Chem.MolFromSmiles(smiles)), rel=1e-12
+    )
 
 
 def test_sa_score_corrects_the_contrib_discontinuity():
