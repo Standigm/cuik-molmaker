@@ -5,6 +5,21 @@ import os
 
 import pandas as pd
 import pytest
+from rdkit import Chem
+
+
+@pytest.fixture(autouse=True)
+def legacy_stereo_perception():
+    """Run each test in RDKit's legacy stereo perception, restored afterwards.
+
+    The reference files and values were recorded in legacy mode, where the SMILES parser
+    labels double bonds E/Z; the new mode labels them CIS/TRANS. A test that selects a
+    mode through ``stereo_perception`` overrides this.
+    """
+    previous = Chem.GetUseLegacyStereoPerception()
+    Chem.SetUseLegacyStereoPerception(True)
+    yield
+    Chem.SetUseLegacyStereoPerception(previous)
 
 
 @pytest.fixture

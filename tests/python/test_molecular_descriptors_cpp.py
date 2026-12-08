@@ -193,12 +193,8 @@ def test_single_molecule_entry_points_match_rdkit(valid_smiles):
         )
 
 
-# The reference values count chiral centres with RDKit's legacy perception.
-@pytest.mark.parametrize(
-    "stereo_perception", (True,), ids=("legacy-stereo",), indirect=True
-)
 @pytest.mark.parametrize("smiles,expected", PR_9501_REFERENCE_SCORES)
-def test_sa_score_matches_pr_9501_reference(smiles, expected, stereo_perception):
+def test_sa_score_matches_pr_9501_reference(smiles, expected):
     assert cuik_molmaker.sa_score(smiles) == pytest.approx(expected, abs=1e-4)
 
 
